@@ -1,0 +1,278 @@
+* Common blocks for hypoinv (Matlab version)
+*
+* July 2009, added matrix UMAT for svd.f - William Wilcock
+
+* August 2019, added integer PDEBUG to allow debugging printing
+
+* PARAMETERS
+* Maximum number of models
+* The original matlab version only allows one model and the multi-model
+* implementation was largely stripped out but it has now been reintroduced
+* in an format that allows separate P and S wave models
+      parameter (lh = 10)
+* Maximum number of layers
+      parameter (nlyr = 100)
+c Maximum number of stations
+      parameter (maxsta = 1000)
+c Maximum stations (phases in matlab implementation) for each event (make the
+* same as MAXSTA for matlab implementation)
+      parameter (maxphs = maxsta)
+c Maximum number of phase readings per event (in matlab implementation
+c this should be the same as MAXSTA/MAXPHS)
+      parameter (mmax = maxsta)
+c Null value for matlab variable CONTROL input
+c (Assigning this value means the default in hybda.f is used)
+      parameter (nochange = -999)
+
+* Logical set to .true. for forward modeling
+      logical pdebug
+      common /l/ pdebug
+
+* Logical set to .true. for forward modeling
+      logical forward
+      common /l/ forward
+
+* Integer - 1 for hypoinv run, 2 for hypofor run, 3 for hypogrid run
+      integer imex
+      common /i4/ imex
+
+c Pi and degrees per radian
+      real*4 pi, rdeg
+      common /d4/ pi, rdeg
+
+* common block /ctrl/ for matlab variable control
+      common /ctrl/ ixyin
+      common /ctrl/ ixyout
+      common /ctrl/ iprctrl
+      common /ctrl/ iprstat
+      common /ctrl/ iprvel
+      common /ctrl/ iprphase
+      common /ctrl/ iprloc
+      common /ctrl/ iprlast
+      common /ctrl/ iprfor
+      common /ctrl/ ijunk
+      common /ctrl/ itrlim
+      common /ctrl/ itrdis
+      common /ctrl/ itrres
+      common /ctrl/ idlytype
+      common /ctrl/ minsta
+      common /ctrl/ inomexerr
+      common /ctrl/ minphs
+      common /ctrl/ iwtno
+      common /ctrl/ iwtyes
+      common /ctrl/ idum1,idum2,idum3,idum4,idum5,idum6
+      common /ctrl/ idum7,idum8,idum9,idum10,idum11
+      integer*4 ictrl(30)
+      equivalence(ictrl(1),ixyin)
+      real*4 rlon0
+      real*4 rlat0
+      real*4 ztrdflt
+      real*4 rderr
+      real*4 swt
+      real*4 pos
+      real*4 datum
+      real*4 vstatic
+      real*4 ercof
+      real*4 dquit
+      real*4 drqt
+      real*4 dxfix
+      real*4 dzmax
+      real*4 dzair
+      real*4 damp
+      real*4 eigtol
+      real*4 rback
+      real*4 bacfac
+      real*4 discut
+      real*4 disw1
+      real*4 disw2
+      real*4 rmscut
+      real*4 rmsw1
+      real*4 rmsw2
+      real*4 rnetmax
+      real*4 tnetmax
+      real*4 dum1, dum2, dum3, dum4
+      common /ctrl/ rlon0
+      common /ctrl/ rlat0
+      common /ctrl/ ztrdflt
+      common /ctrl/ rderr
+      common /ctrl/ swt
+      common /ctrl/ pos
+      common /ctrl/ datum
+      common /ctrl/ vstatic
+      common /ctrl/ ercof
+      common /ctrl/ dquit
+      common /ctrl/ drqt
+      common /ctrl/ dxfix
+      common /ctrl/ dzmax
+      common /ctrl/ dzair
+      common /ctrl/ damp
+      common /ctrl/ eigtol
+      common /ctrl/ rback
+      common /ctrl/ bacfac
+      common /ctrl/ discut
+      common /ctrl/ disw1
+      common /ctrl/ disw2
+      common /ctrl/ rmscut
+      common /ctrl/ rmsw1
+      common /ctrl/ rmsw2
+      common /ctrl/ rnetmax
+      common /ctrl/ tnetmax
+      common /ctrl/ dum1, dum2, dum3, dum4
+      real*4 rctrl(30)
+      equivalence(rctrl(1),rlon0)
+
+c STATUS
+      common /i4/ istat
+
+c CRUSTAL MODELS
+* Number of models
+      common /m4/ nvmod
+c Number of layers or v-d points
+      common /m4/ lay(lh)
+c Depth to top , velocity, thickness, and squared velocity of layer
+      common /m4/ d(nlyr, lh),vel(nlyr, lh),thk(nlyr, lh),vsq(nlyr, lh)
+
+
+c STATION DATA
+c Number of stations
+      common /i4/ jsta
+c 5-letter station name
+      character stanam*5
+      common /c/ stanam(maxsta)
+c latitude, longitude (in degrees and 0.01 minutes)
+      common /d2/jlatd(maxsta),jlatm(maxsta),jlond(maxsta),jlonm(maxsta)
+c					(sta.type * 10000 + period * 10)
+c Station delays in .0001 sec
+      common /d2/ jpd(lh, maxsta)
+c Add S-wave delays in 0.0001 sec
+      common /d2/ jsd(lh, maxsta)
+
+c EVENT DATA
+c DATA PRESENT FOR EACH STATION REPORTING EVENT
+* Note in the matlab implementation phase data is input 1 reading
+* at a time and not one station at a time (i.e. P and S for the same
+* station are not associated with each other.  Thus, one or other of
+* the P and S fields is always blank
+c No. of stations (phase reading in matlab implemention) for this event
+      common /i4/ ksta
+* Actual number of individual stations
+      common /i4/ kstamat
+* Velocity model to use for each phase
+      common /i4/ kmod(maxphs)
+c Pointer to station in lookup table
+      common /d2/ kindx(maxphs)
+c P and S time in .0001 seconds
+      common /d2/ kp(maxphs),ks(maxphs)
+c Distance to epicenter in .0005 km
+      common /d2/ kdis(maxphs)
+c Condensed azimuth & emergence angle
+      common /i4/ kazem(maxphs)
+c Condensed assigned p & s weight codes
+      common /d2/ kwt(maxphs)
+c P and S remarks and station weight out codes
+      character kprk*3, ksrk*2, kpswt*1
+      common /c/ kprk(maxphs), ksrk(maxphs), kpswt(maxphs)
+
+c DATA PRESENT FOR EACH PHASE READING
+c No. of arrival times for this event
+      common /i4/ m
+c No. of P and S arrival times for this event
+      common /i4/ mp,ms
+c Pointer to station in table & s flag
+      common /d2/ ind(mmax)
+c Travel times & derivatives
+      real*4 a(mmax, 5)
+      common /d4/ a
+c U matrix for SVD (Added July, 2008)
+      real*4 umat
+      common /d4/ umat(mmax, 4)
+c Current travel time residual
+      real*4 r(mmax)
+      common /d4/ r
+c Computed weight of reading
+      real*4 w(mmax)
+      common /d4/ w
+c Input weight or reading (i.e., no downweighting for big residuals, large distance)
+      real*4 winput(mmax)
+      common /d4/ winput
+c Computed importance of reading in .001
+      common /d2/ import(mmax)
+c Calc tt in .0001 seconds. mult s times by pos
+      common /d2/ mtcal(mmax)
+
+* EVENT LOCATION INFO
+c True when event located
+      logical done
+      common /l/ done
+c Current iteration number
+      common /i4/ itr
+c Length of adjustment vector in km
+      real*4 rr
+      common /d4/ rr
+c Two digit year, month, day, hour, min
+      common /i4/ kyear, kmonth, kday, khour, kmin
+c Starting depth
+      real*4 ztr
+      common /d4/ ztr
+c Current (or trial) origin time (sec), depth, lat and long
+      real*4 t1, z1, clat, clon
+      common /d4/ t1, z1, clat, clon
+c Event location in degrees and minutes
+      real*4 xltm, xlnm
+      common /i4/ lat, lon
+      common /d4/ xltm, xlnm
+c Horizontal and vertical location error
+      real*4 erh, erz
+      common /d4/ erh, erz
+c Magnitudes, azimuths, and dips of 3 std. errors
+      real*4 serr(3)
+      common /d4/ serr
+      common /i4/ iaz(3),idip(3)
+
+c Rms residual before and after residual weighting
+c ****Note I have altered the rms calculations throughout this code
+c RMS = the actual rms travel time misfit input weighting only
+c       Sqrt( Sigma(r)^2 / Sigma(1) )
+C RMSWT = the rms travel time misfit after all weighting
+c       Sqrt( Sigma(r*w)^2 / Sigma(1) )
+C RMSGRID = As for RMS except the origin time is optimized so that
+c the residual can be used in a gridsearch algorithm
+c
+c I use RMSWT to calculate errors - so RDERR is the reading error of
+c arrivals with full weighting.  A lower weighting (e.g S-waves, poor  
+c picks) implies a larger reading error (RDERR/weight)
+      real*4 rms, rmswt,rmsgrid
+      common /d4/ rms, rmswt,rmsgrid
+c Eigenvalues, eigenvector matrix, covariance matrix
+      real*4 eigval(4), v(4, 4), covar(4, 4)
+      common /d4/ eigval, v, covar
+c Distance to closest station and azimuthal gap
+      real*4 d4
+      common /d4/ dmin
+      common /i4/ maxgap
+c Number of weighted readings (P & S), and weighted S readings
+      common /i4/ nwr, nws
+
+* MISC. CHARACTERS
+c Character 'S' for South lat and 'E" for East Long
+      character  iw*1, is*1
+      common /c/ is,iw
+c String used for matlab printing
+      character*200 string
+      common /c/ string
+
+* Reference, mean time (seconds since start of year), and time conversion factor
+      real*8 tref, tmean
+      common /d/ tref, tmean
+
+* Mean station location (the center of the network)
+      real*8 rlonmn, rlatmn
+      common /d/ rlonmn,rlatmn
+
+* Reference latitude and longitude
+      real*8 rlonref, rlatref
+      common /d/ rlonref,rlatref
+
+* Conversion of lat/lon to km
+      real*8 rlon2km, rlat2km
+      common /d/ rlon2km,rlat2km
